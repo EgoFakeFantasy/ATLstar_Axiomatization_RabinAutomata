@@ -1,0 +1,6 @@
+name = "ATLRabin"
+version = "0.1.0"
+defaultTargets = ["ATLRabin"]
+
+[[lean_lib]]
+name = "ATLRabin"
