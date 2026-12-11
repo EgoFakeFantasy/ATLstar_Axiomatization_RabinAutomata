@@ -1,6 +1,6 @@
 # ATL* axiomatization via Rabin automata
 
-A Lean 4 formalization of a Hilbert calculus for the original, future-only language of alternating-time temporal logic (ATL*). For a fixed nonempty finite set of players, a state formula is derivable exactly when it is valid in concurrent game structures with pure perfect-recall strategies. Every consistent formula has a model with finitely many worlds **and** finitely many actions per player at each world.
+A Lean 4 formalization of a Hilbert calculus for the original, future-only language of alternating-time temporal logic (ATL*). For a fixed nonempty finite set of players, a state formula is derivable exactly when it is valid in concurrent game structures with pure perfect-recall strategies. Every consistent formula has a model with finitely many worlds **and** finitely many actions per player at each world. It also contains a Hilbert calculus and a completeness proof for the fragment combining CTL* with one-step (Next) coalition abilities.
 
 [Main theorem statements](ATLRabin/MainTheorems.lean) · [The fixed-alphabet calculus](ATLRabin/Calculus/FixedCalculus.lean) · [Proof map](docs/PROOF_MAP.md) · [Axiom audit](Audit.lean)
 
@@ -40,7 +40,9 @@ For a short adversarial reading, start with the [Rabin, freshness, and simultane
 
 ## Related work and provenance
 
-Mingzheng Lu's [ATLstar-Lean](https://github.com/ming65313/ATLstar-Lean) also treats full ATL* with pure perfect recall; its first project uses finite-memory and witness-substitution rules. See its own [citation metadata](https://github.com/ming65313/ATLstar-Lean/blob/main/CITATION.cff). The present implementation follows a separate Rabin normal-form and conservative-expansion proof and does not import that library. This is not a claim to the first axiomatization or the first Lean formalization of ATL*.
+Mingzheng Lu's [ATLstar-Lean](https://github.com/ming65313/ATLstar-Lean) also treats full ATL* under pure-strategy, perfect-recall semantics. Its first project uses finite-memory and witness-substitution rules. See its [citation metadata](https://github.com/ming65313/ATLstar-Lean/blob/main/CITATION.cff). The present implementation follows a separate Rabin normal-form and conservative-expansion proof and does not import that library. We make no claim to the first axiomatization or the first Lean formalization of ATL*.
+
+Lu's repository also establishes that ATL* admits no sound and complete calculus with finitely many fixed rule templates and theorem-level uniform substitution in the original language. The present work additionally provides a Hilbert calculus and a completeness proof for the fragment combining CTL* with one-step (Next) coalition abilities.
 
 Mathematical background includes Mark Reynolds's [*An axiomatization of full Computation Tree Logic*](https://doi.org/10.2307/2695091) and Ian Hodkinson and Mark Reynolds's [*Separation — past, present, and future*](https://www.doc.ic.ac.uk/~imh/papers/sep.pdf).
 
