@@ -44,7 +44,7 @@ Mingzheng Lu's [ATLstar-Lean](https://github.com/ming65313/ATLstar-Lean) also tr
 
 Mathematical background includes Mark Reynolds's [*An axiomatization of full Computation Tree Logic*](https://doi.org/10.2307/2695091) and Ian Hodkinson and Mark Reynolds's [*Separation — past, present, and future*](https://www.doc.ic.ac.uk/~imh/papers/sep.pdf).
 
-According to the project author's account, Astra 6 produced the natural-language proof draft on November 17, 2026. The author dates an earlier Lean proof and learning stage to December 9, 2026. This repository contains a separately implemented and checked version; December 9 is not its completion date.
+According to the project author's account, Astra 6 produced the natural-language proof draft on November 17, 2026. This repository was implemented on December 8 and checked on December 11.
 
 ## Contributors
 
