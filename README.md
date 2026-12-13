@@ -1,5 +1,7 @@
 # ATL* axiomatization via Rabin automata
 
+[中文](README.zh-CN.md) | [English](README.md)
+
 A Lean 4 formalization of a Hilbert calculus for the original, future-only language of alternating-time temporal logic (ATL*). For a fixed nonempty finite set of players, a state formula is derivable exactly when it is valid in concurrent game structures with pure perfect-recall strategies. Every consistent formula has a model with finitely many worlds **and** finitely many actions per player at each world. It also contains a Hilbert calculus and a completeness proof for the fragment combining CTL* with one-step (Next) coalition abilities.
 
 [Main theorem statements](ATLRabin/MainTheorems.lean) · [The fixed-alphabet calculus](ATLRabin/Calculus/FixedCalculus.lean) · [Proof map](docs/PROOF_MAP.md) · [Axiom audit](Audit.lean)
