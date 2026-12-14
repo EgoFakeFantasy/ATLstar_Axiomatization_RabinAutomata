@@ -1,0 +1,675 @@
+\pdfoutput=1
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{xcolor}
+\usepackage{comment}
+\setlength{\emergencystretch}{3em}
+\allowdisplaybreaks[2]
+\numberwithin{equation}{section}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{observation}[theorem]{Observation}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\ATL}{\ensuremath{\mathrm{ATL}^{*}}}
+\newcommand{\CTL}{\ensuremath{\mathrm{CTL}^{*}}}
+\newcommand{\LTL}{\ensuremath{\mathrm{LTL}}}
+\newcommand{\Ag}{\mathit{Ag}}
+\newcommand{\Prop}{\mathit{Prop}}
+\newcommand{\Con}{\operatorname{Con}}
+\newcommand{\Out}{\operatorname{Out}}
+\newcommand{\Win}{\operatorname{Win}}
+\newcommand{\Inf}{\operatorname{Inf}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\modelsM}{\models}
+\newcommand{\can}[2]{\langle\!\langle #1\rangle\!\rangle #2}
+\newcommand{\PC}[2]{P_{#1}#2}
+\newcommand{\DC}[2]{D_{#1}#2}
+\newcommand{\calE}{\mathcal{E}}
+\newcommand{\calG}{\mathcal{G}}
+\title{Finite Strategic Witnesses and Global Elimination for \ATL\\[3pt]\large A Rabin-Automata Approach to Hilbert Axiomatization}
+\author{\textit{Qianli}}
+\date{14 December 2026\thanks{Expository draft.}}
+\begin{document}
+\maketitle
+\begin{abstract}
+Alternating-time Temporal Logic (\ATL) combines temporal objectives with quantification over coalition strategies. We examine a Hilbert-style system that reduces general strategic formulas to \CTL\ with one-step coalition modalities. Pure-past temporal tests yield deterministic Rabin automata, whose states index finite successor witnesses. A witness-correctness axiom relates these markers to the original strategic formula, while a global elimination rule is justified by an expansion of concurrent game structures that preserves all formulas in the original language. The resulting reduction gives a route to weak completeness and finite models, subject to the stated temporal, game-theoretic, and syntactic lemmas.
+\end{abstract}
+%\noindent\textbf{Keywords:} alternating-time temporal logic; \ATL; Hilbert calculus; weak completeness; concurrent game structures; coalition effectivity; Rabin automata; conservative expansion; witness elimination; Lean 4.
+\section{Introduction}
+Temporal logics describe the behaviour of systems over time. In linear temporal logic, $Fp$ requires a future occurrence of $p$, $Gp$ requires $p$ at every future position, and $GFp$ requires infinitely many occurrences. Branching-time logics add quantification over alternative paths. In multi-agent systems, however, the existence of a desirable execution differs from a coalition's ability to enforce it. The strategic formula
+\[
+ \can{C}{GFp}
+\]
+asserts that coalition $C$ has one strategy under which \emph{every} resulting infinite path visits a $p$-state infinitely often. This is more informative than the existence of some such path.
+
+The axiomatization of the smaller logic ATL by Goranko and van Drimmelen \cite{GorankoVanDrimmelen2006} established the importance of combining coalition logic with temporal reasoning. The more expressive language \ATL\ permits arbitrary temporal nesting under strategic modalities. Its semantics combines an existential quantifier over perfect-recall strategies with universal quantification over all compatible infinite outcomes, making Hilbert axiomatization challenging.
+
+We first realize the one-step coalition modalities $P_Cs=\can{C}{Xs}$ using finite game forms over \CTL\ models. For a general temporal objective, deterministic Rabin automata provide finitely many states, each associated with a successor-marker proposition. These markers form a witness formula $\calE$ for a global strategic definition $\calG$. The two are connected by the following axiom and rule:
+\[
+ \calE\longrightarrow\calG,
+ \qquad
+ \frac{\calE\to\chi}{\calG\to\chi}.
+\]
+The axiom states that the markers certify the strategic definition. For the rule, each model satisfying $\calG$ is expanded with marker valuations satisfying $\calE$, without changing the truth of formulas that omit the markers. Applying the rule to successively named strategic subformulas reduces a finite consistency problem to the one-step language.
+
+We finally compare global witness elimination with the automaton-based witness-substitution rules in the Lean~4 development of Mingzheng Lu and Jiahong Guo.
+\section{Syntax, Concurrent Games, and Strategic Quantifiers}
+Fix a finite nonempty agent set $\Ag$ and a countably infinite set $\Prop$ of atoms. State formulas $s$ and path formulas $\alpha$ are generated simultaneously by
+\begin{align}
+s &::=p\mid\top\mid\neg s\mid(s\land s)\mid\can{C}{\alpha},\\
+\alpha &::=s\mid\neg\alpha\mid(\alpha\land\alpha)\mid X\alpha\mid(\alpha U\alpha),
+\qquad C\subseteq\Ag .
+\label{eq:syntax}
+\end{align}
+The usual temporal abbreviations are $F\alpha:=\top U\alpha$ and $G\alpha:=\neg F\neg\alpha$.
+
+A concurrent game structure (CGS) is
+\[
+M=(W,(\operatorname{Act}_a)_{a\in\Ag},\delta,V),
+\]
+where $W$ is nonempty, every $\operatorname{Act}_a(w)$ is nonempty, $V$ assigns sets of states to atoms, and
+\[
+\delta_w:\prod_{a\in\Ag}\operatorname{Act}_a(w)\longrightarrow W
+\]
+is a deterministic joint-action transition function. Action sets and $W$ may be infinite. Write $\operatorname{Act}_C(w)=\prod_{a\in C}\operatorname{Act}_a(w)$ and
+\begin{align}
+O(w,c_C)&=\{\delta_w(c_C,d_{\bar C}):d_{\bar C}\in\operatorname{Act}_{\Ag\setminus C}(w)\},\\
+wRv&\quad\Longleftrightarrow\quad
+\exists\mathbf a\;\delta_w(\mathbf a)=v.
+\label{eq:successor}
+\end{align}
+The relation $R$ is serial. A legal history is a nonempty finite sequence $w_0\cdots w_n$ with $w_iRw_{i+1}$. A pure, perfect-recall coalition strategy from $w_0$ chooses $\sigma_C(w_0\cdots w_n)\in\operatorname{Act}_C(w_n)$ for every legal history beginning at $w_0$. Only the history of \emph{states} is observed; previous joint actions are not independently supplied as strategy inputs.
+
+A path $\pi=w_0w_1\cdots$ is consistent with $\sigma_C$ if
+\[
+w_{n+1}\in O(w_n,\sigma_C(w_0\cdots w_n))
+\quad\text{for all }n\ge0.
+\]
+Write $\Out(w,\sigma_C)$ for the set of such paths. The strategic clause is
+\begin{equation}
+\boxed{M,w\models\can{C}{\alpha}
+\quad\Longleftrightarrow\quad
+\exists\sigma_C\;\forall\pi\in\Out(w,\sigma_C):M,\pi,0\models\alpha.}
+\label{eq:strategic-sem}
+\end{equation}
+%Every nested strategic modality re-quantifies a strategy at its current state. We do not use strategy-context semantics.
+The empty-coalition path operator is $A\alpha:=\can{\varnothing}{\alpha}$. Consequently $AGs$ means that the state formula $s$ holds at the root and every reachable state. Define the one-step dual pair
+\begin{equation}
+P_Cs:=\can{C}{Xs},\qquad D_Cs:=\neg P_C\neg s.
+\label{eq:step-dual}
+\end{equation}
+They have the distinct quantifier patterns
+\begin{align}
+P_Cs&\quad\Longleftrightarrow\quad
+\exists c_C\,\forall d_{\bar C}\;s(\delta(c_C,d_{\bar C})),\\
+D_Cs&\quad\Longleftrightarrow\quad
+\forall c_C\,\exists d_{\bar C}\;s(\delta(c_C,d_{\bar C})).
+\label{eq:step-quantifiers}
+\end{align}
+%The second does \emph{not} assert that the outsiders can choose one common reaction before seeing the coalition's current action. In particular, $\neg\can{C}{\Phi}$ must not be casually identified with $\can{\Ag\setminus C}{\neg\Phi}$.
+The intended %meta-
+
+theorem is \emph{weak} completeness for state formulas: $\models\varphi\Rightarrow\vdash\varphi$, and the finite-model property states that every consistent state formula has a model with finitely many states and finitely many actions at each state. \footnote{Noncompactness precludes strong completeness of a sound finite-proof calculus for arbitrary infinite premise sets.
+\[
+\Gamma=\{AFp\}\cup\{AX^n\neg p:n\in\mathbb N\}
+\]
+has every finite subset satisfiable in a finite deterministic chain but is jointly unsatisfiable.}
+\section{The General Witness-Elimination Principle}
+Let $\eta$ be a state formula and $\Phi$ a path objective. Define the global strategic definition
+\begin{equation}
+\calG:=AG(\eta\leftrightarrow\can{C}{\Phi}).
+\label{eq:globalG}
+\end{equation}
+Let $Q$ be a finite set of atoms occurring in neither $\eta$ nor $\Phi$. The witness formula $\calE(\eta,C,\Phi,Q)$ must satisfy the following two properties:
+\begin{description}[leftmargin=1.2cm,style=nextline]
+\item[(W1)] \emph{Witness correctness:} $\models\calE\to\calG$.
+\item[(W2)] \emph{Conservative witness expansion:} if $M,w\models\calG$, there is a model $N,x$ satisfying $\calE$ such that every formula in the old language (free of $Q$) has the same truth value at the corresponding states of $M$ and $N$.
+\end{description}
+%W2 is not the object-language implication $\calG\to\calE$; the original model may interpret the auxiliary atoms arbitrarily.
+\begin{lemma}[Elimination from conservative expansion]\label{lem:ge}
+Under W2 the following rule preserves validity:
+\begin{equation*}
+\boxed{\frac{\calE\to\chi}{\calG\to\chi}},
+\qquad Q\cap\Var(\chi)=\varnothing.
+\tag{GE}
+\end{equation*}
+\end{lemma}
+\begin{proof}
+If the conclusion is invalid, take $M,w\models\calG\land\neg\chi$. W2 supplies an expansion $N,x\models\calE$. Because $\chi$ is free of $Q$, conservative truth preservation gives $N,x\models\neg\chi$. Thus the premise is invalid as well.
+\end{proof}
+\begin{lemma}[Consistency transfer]\label{lem:consistency}
+Let $\Lambda$ be a finite state formula free of $Q$. If GE is a rule of the calculus, then
+\begin{equation}
+\Con(\Lambda\land\calG)\quad\Longrightarrow\quad
+\Con(\Lambda\land\calE).
+\label{eq:consistency}
+\end{equation}
+\end{lemma}
+\begin{proof}
+Otherwise $\vdash\calE\to\neg\Lambda$. GE yields $\vdash\calG\to\neg\Lambda$, contradicting $\Con(\Lambda\land\calG)$.
+\end{proof}
+Lemma~\ref{lem:consistency} allows us to replace a global strategic definition by its finite witness formula while preserving consistency. Sections~5--7 define $\calE$ for an arbitrary future \ATL\ objective and establish the two conditions above.
+\section{Finite Completeness for the One-Step Base Language}
+Let $L_{\mathrm{next}}$ extend \CTL\ with state modalities $P_Cs$, but exclude general $\can{C}{\Phi}$ when $\Phi$ is not just $Xs$. The base calculus $H_{\mathrm{next}}$ contains a complete \CTL\ calculus, world-formula substitution, and the following one-step principles:
+\begin{gather}
+P_C\top,\qquad \neg P_C\bot,\qquad
+P_{\varnothing}s\leftrightarrow AXs,\label{eq:base1}\\
+\neg P_{\varnothing}\neg s\to P_{\Ag}s,\label{eq:base2}\\
+P_Cs\land P_Dt\to P_{C\cup D}(s\land t)
+\quad(C\cap D=\varnothing),\label{eq:base3}\\
+\frac{s\to t}{P_Cs\to P_Ct}.
+\label{eq:monotonicity}
+\end{gather}
+The usual local monotonicity formula follows:
+\begin{equation}
+AX(s\to t)\to(P_Cs\to P_Ct).
+\label{eq:localmon}
+\end{equation}
+In particular, the full coalition satisfies $P_{\Ag}s\leftrightarrow EXs$.
+\subsection{Boolean Translation and Global Constraints}
+Let $\varphi$ be an $H_{\mathrm{next}}$-consistent formula. Collect the finitely many state formulas occurring as operands of $P_C$ in $\varphi$ and call this set $S$. Let $B$ be the finite Boolean algebra generated by these operands. For each coalition $C$ and $b\in B$, introduce an atom $z_{C,b}$ to name $P_Cb$.
+
+Replace every $P_Cb$ by $z_{C,b}$, recursively preserving the Boolean and \CTL\ operators; write $t$ for this translation. We impose the one-step coalition laws on the new atoms at every reachable state by considering the \CTL\ formula
+\begin{equation}
+\Psi=t(\varphi)\land AG\Theta,
+\label{eq:base-translation}
+\end{equation}
+where $\Theta$ is the conjunction, over the finite relevant indices, of
+\begin{align}
+&z_{C,\top},\quad\neg z_{C,\bot},\\
+&z_{\varnothing,b}\leftrightarrow AXt(b),\\
+&z_{\Ag,b}\leftrightarrow\neg z_{\varnothing,\neg b},\\
+&AX(t(b)\to t(c))\to(z_{C,b}\to z_{C,c}),\\
+&z_{C,b}\land z_{D,c}\to z_{C\cup D,b\land c}
+\quad(C\cap D=\varnothing).
+\label{eq:base-constraints}
+\end{align}
+To show that $\Psi$ is consistent, first consider the original mixed language with the global definitions
+\[
+\Delta=\bigwedge_{C,b}AG(z_{C,b}\leftrightarrow P_Cb).
+\]
+Suppose $\varphi\land\Delta$ were refutable. Simultaneously substituting $P_Cb$ for each $z_{C,b}$ would turn the definitions into theorems and restore $\varphi$, contradicting its consistency. Hence $\varphi\land\Delta$ is consistent.
+
+The global-replacement lemma gives $\varphi\land\Delta\to\Psi$ by induction on the surrounding formula. For $U$, the equivalences must hold at every position up to the witnessing position; for $P_C$, use \eqref{eq:localmon}. Thus inconsistency of $\Psi$ would contradict consistency of $\varphi\land\Delta$. By finite-model completeness for \CTL\ \cite{Reynolds2001,FriedmannLatteLange2013}, $\Psi$ has a finite serial Kripke model.
+
+Restrict that Kripke model to the states reachable from the distinguished root, so all clauses of $\Theta$ hold throughout the remaining model.
+\subsection{Abstract Coalition Effectivity}
+At each Kripke state $u$, let $K_u$ be the finite nonempty collection of truth types of the actually occurring successors, recording the values of the members of $S$. Every $Y\subseteq K_u$ is represented by some $b\in B$. Define
+\begin{equation}
+Y\in E_u(C)\quad\Longleftrightarrow\quad K,u\models z_{C,b}.
+\label{eq:abstract-eff}
+\end{equation}
+This definition does not depend on the representative $b$. If $b$ and $c$ select the same successor types, then $AX(t(b)\leftrightarrow t(c))$ holds at $u$. Applying the local monotonicity clauses twice yields $z_{C,b}\leftrightarrow z_{C,c}$.
+
+The constraints yield upward closure, safety, and coalition superadditivity:
+\begin{align}
+&K_u\in E_u(C),\qquad \varnothing\notin E_u(C),\\
+&Y\in E_u(C),\ Y\subseteq Z\ \Longrightarrow\ Z\in E_u(C),\\
+&Y\in E_u(C),\ Z\in E_u(D),\ C\cap D=\varnothing
+\ \Longrightarrow\ Y\cap Z\in E_u(C\cup D).
+\label{eq:effect-laws}
+\end{align}
+The empty and grand coalitions have the corresponding universal and existential successor interpretations.
+\subsection{A Finite Realization by Jointly Endorsed Proposals}
+Fix a finite nonempty outcome set $K$ and an abstract family $E$ obeying these laws. Put $N=|K|$. Each agent $a$ submits a triple
+\begin{equation}
+(D,Y,k),\qquad a\in D,\quad Y\in E(D),\quad 0\le k<N.
+\label{eq:proposal}
+\end{equation}
+A nonempty coalition $D$ successfully proposes $Y$ exactly when all its members submit the same pair $(D,Y)$. Different successful coalitions are disjoint, since an agent cannot simultaneously endorse distinct proposals.
+
+Let $J$ be the intersection of the successful proposals, and put $J=K$ if none succeeds. The successful coalitions are disjoint, so superadditivity and safety give $J\neq\varnothing$. Fix an ordering of $K$ and write $J[0],\ldots,J[|J|-1]$ for the elements of $J$ in the induced order. For a joint action profile $\mathbf a=((D_a,Y_a,k_a))_{a\in\Ag}$, define the outcome function $g$ by
+\begin{equation}
+g(\mathbf a)=J\left[\left(\sum_{a\in\Ag}k_a\right)\bmod |J|\right].
+\label{eq:mod-choice}
+\end{equation}
+For example, let $K=\{u,v,w\}$ with $u<v<w$, and suppose that the successful proposals give $J=\{u,w\}$. If two agents choose $k_1=2$ and $k_2=1$, the selected index is $(2+1)\bmod2=1$, so the outcome is $w$. Changing only $k_2$ to $0$ selects $u$.
+
+The modular choice has two properties needed below. Every selected outcome belongs to $J$, and hence satisfies every successful proposal. Moreover, the integer $k_a$ does not affect which proposals succeed. Since $1\leq |J|\leq N$, an agent can obtain any chosen element $z\in J$ by taking
+\[
+k_a\equiv \operatorname{index}_J(z)-\sum_{b\neq a}k_b\pmod{|J|}.
+\]
+In particular, if $C\neq\Ag$, an agent outside $C$ can select any element of $J$ while the actions of $C$ are fixed. This is how the game form avoids giving $C$ abilities not already present in $E(C)$.
+
+\begin{proposition}[Finite game-form representation]\label{prop:gameform}
+For every coalition $C$ and subset $Y\subseteq K$,
+\begin{equation}
+Y\in E(C)\quad\Longleftrightarrow\quad
+\exists c_C\ \forall d_{\bar C}:g(c_C,d_{\bar C})\in Y.
+\label{eq:gameform-rep}
+\end{equation}
+\end{proposition}
+\begin{proof}[Proof idea with the decisive cases]
+If $Y\in E(C)$, the members of nonempty $C$ jointly endorse $(C,Y)$. Every successful-proposal intersection is then contained in $Y$.
+
+Conversely, fix arbitrary actions for $C$ with $Y\notin E(C)$. Have outsiders endorse only singleton proposals with target $K$. All nontrivial successful proposals are then made by disjoint subcoalitions of $C$; their intersection $J$ belongs to $E(C)$. Were $J\subseteq Y$, upward closure would imply $Y\in E(C)$. Therefore some $z\in J\setminus Y$ exists. If $C\ne\Ag$, an outsider can change their integer contribution in \eqref{eq:mod-choice} to select $z$. For the grand coalition, only the empty target is unenforceable; the empty coalition is handled by its special law.
+\end{proof}
+The elements of $K_u$ represent successor truth types, whereas the \CTL\ model may have several actual successors of the same type. Enlarge the finite action sets with a representative choice for each type. As the representatives vary, each original successor can occur, so the resulting CGS has the same successor relation as the finite Kripke model. The coalition effectivity on types remains $E_u$, and every one-step formula $P_Cs$ receives its prescribed truth value.
+
+The base result is therefore:
+\begin{equation}
+\boxed{\Con_{H_{\mathrm{next}}}(\varphi)
+\Longrightarrow
+\exists M_{\mathrm{fin}},w\ (M_{\mathrm{fin}},w\models\varphi).}
+\label{eq:base-fmp}
+\end{equation}
+Two supporting facts complete the reduction. The global-replacement lemma follows by induction on \CTL\ and one-step formulas, using \eqref{eq:localmon} in the $P_C$ case. Reynolds' auxiliary-atom rules also require a soundness argument when their substitution parameters are arbitrary \ATL\ state formulas. A finite memory expansion can interpret the auxiliary atoms while preserving old strategic formulas, including nested occurrences; fresh auxiliary names are chosen outside the substituted formulas. These are the syntactic and semantic requirements used in \eqref{eq:base-fmp}.
+\section{Rabin Automata for Temporal Objectives}
+Fix a path objective
+\begin{equation}
+\Phi=\lambda(\rho_1,\ldots,\rho_k),
+\label{eq:ltl-template}
+\end{equation}
+Here $\lambda$ is a future-LTL formula in $k$ propositional letters and each $\rho_j$ is an \ATL\ state formula. On any path, evaluate the $\rho_j$ at each position and use their truth values as the input word for $\lambda$. Thus a nested strategic formula may serve as an input letter, but its internal operators play no part in the automaton's transition table.
+\subsection{Initial-Position Rabin Normal Form}
+We use an initial-position Rabin normal form for future LTL: there are finitely many pure-past formulas $\alpha_i,\beta_i$ for which
+\begin{equation*}
+\boxed{I\to\Bigl(\lambda\leftrightarrow
+\bigvee_{i=1}^{r}(GF\alpha_i\land FG\beta_i)\Bigr)}
+\qquad I:=\neg Y\top.
+\tag{NF}
+\end{equation*}
+Here $Y$ is the strong previous-time operator, so $I=\neg Y\top$ holds exactly at position $0$. Thus (NF) asserts equivalence for a word read from its initial position. Initial-position normal-form and past-elimination results provide the mathematical basis \cite{HodkinsonReynolds,GuelevPast}. The particular equivalence used by a rule instance is supplied with a finite derivation, discussed in Section~5.3.
+
+The disjunct $GF\alpha_i\land FG\beta_i$ holds exactly when $\alpha_i$ occurs infinitely often and $\neg\beta_i$ occurs only finitely often. These are the two components of a Rabin acceptance pair.
+
+Let $D$ be a finite closure containing the past subformulas of the $\alpha_i$ and $\beta_i$. A mode $m\in M=\{0,1\}^D$ records their truth values after the current input letter has been read. Given the next letter $b'$, update the mode using the recursive past equations
+\begin{align}
+\tau(m,b')(Y\gamma)&=m(\gamma),\\
+\tau(m,b')(\gamma S\delta)&=\tau(m,b')(\delta)
+\lor\bigl(\tau(m,b')(\gamma)\land m(\gamma S\delta)\bigr).
+\label{eq:past-recursion}
+\end{align}
+Initialize $m_0$ from the first input letter, with every previous-time test false before that letter. Induction on positions and subformulas shows that $m_n(\gamma)=1$ exactly when the pure-past formula $\gamma$ holds at position $n$.
+
+For every disjunct of \textup{(NF)}, put
+\[
+U_i=\{m:m(\alpha_i)=1\},\qquad
+V_i=\{m:m(\beta_i)=0\}.
+\]
+Write $\Inf(m_\bullet)$ for the modes occurring infinitely often in the run $m_0m_1\cdots$. The automaton accepts precisely when one Rabin pair $(U_i,V_i)$ satisfies
+\begin{equation}
+\Inf(m_\bullet)\cap U_i\ne\varnothing,
+\qquad \Inf(m_\bullet)\cap V_i=\varnothing.
+\label{eq:rabin}
+\end{equation}
+The same index $i$ must satisfy both conditions: the run visits $U_i$ infinitely often and $V_i$ only finitely often. By the mode truth lemma, this is equivalent to the disjunct $GF\alpha_i\land FG\beta_i$; taking the union over $i$ recognizes $\lambda$.
+
+Apply the same normal-form procedure to $\lambda$ and $\neg\lambda$, obtaining deterministic Rabin automata $\mathcal A_+$ and $\mathcal A_-$ with mode sets $M_+$ and $M_-$. In Section~7 the coalition seeks to satisfy $\lambda$, while the responding player seeks to satisfy $\neg\lambda$. Each player therefore has a Rabin objective, allowing the respective positional winning-strategy theorem to be used. Complementing only the acceptance condition of $\mathcal A_+$ would instead give a Streett objective, whose winning player need not have a positional strategy.
+\subsection{Future Formulas for Successor-Marking Compatibility}
+For each mode $m$ define its pure-past description
+\begin{equation}
+\chi_m=\bigwedge_{\gamma\in D,\,m(\gamma)=1}\gamma
+\land \bigwedge_{\gamma\in D,\,m(\gamma)=0}\neg\gamma.
+\label{eq:mode}
+\end{equation}
+For each $m\in M$, let $q_m$ be a fresh propositional letter. The past-time formula
+\begin{equation}
+K=G\bigwedge_{m\in M}(\chi_m\to Xq_m)
+\label{eq:mark-past}
+\end{equation}
+says that whenever mode $m$ is read at the current state, $q_m$ holds at the next state. We mark an incoming transition rather than the successor's intrinsic state properties: the same successor may be allowed from one predecessor and disallowed from another. If $m_n$ is the mode computed after reading $v_n$ on a path $\pi=v_0v_1\cdots$, then
+\begin{equation}
+\pi,0\models K\quad\Longleftrightarrow\quad
+\forall n\ge0:\ v_{n+1}\models q_{m_n}.
+\label{eq:mark-meaning}
+\end{equation}
+Eliminate the past operators in $K$ to obtain a future-LTL formula $\kappa$ with a finite derivation certifying
+\begin{equation*}
+\boxed{I\to(\kappa\leftrightarrow K).}
+\tag{PE}
+\end{equation*}
+Applying this step to $\mathcal A_+$ and $\mathcal A_-$ gives $\kappa^+$ and $\kappa^-$. The resulting GW/GE instances are formulas of future \ATL\: their past operators occur only in the verification certificates.
+\subsection{Finite Proof Certificates}
+A GW/GE instance includes finite derivations of its two temporal equivalences, (NF) and (PE), in the chosen LTL proof calculus. The proofs certify the automata's interpretations of temporal input words. Strategic witness correctness and the GE expansion are established separately in Sections~6 and 7.
+
+For the finite certificates, rewrite non-strict since as
+\[
+\gamma S\delta\equiv\delta\lor
+\bigl(\gamma\land(\gamma S^-\delta)\bigr).
+\]
+Introduce temporary atoms $r_j$ for the previous-time and strict-since subformulas. The atoms are false initially and obey the future-time equations
+\begin{equation}
+D_\zeta=\bigwedge_j\neg r_j\land
+G\bigwedge_j(Xr_j\leftrightarrow B_j),
+\label{eq:certificate-memory}
+\end{equation}
+where $B_j=\gamma^*$ for $Y\gamma$ and
+\[
+B_j=\delta^*\lor(\gamma^*\land r_j)
+\]
+for $\gamma S^-\delta$. A star indicates that proper past subformulas have already been replaced by their temporary atoms. The equations recursively determine the value of every $r_j$ at each position.
+
+For an initial-position past formula $\zeta$, the update equations give a unique interpretation of the $r_j$ over each input word. Consequently, $\zeta$ is valid at position $0$ exactly when $D_\zeta\to\zeta^*$ is valid in future LTL. A Hilbert derivation of the latter is the required finite certificate. The $r_j$ are temporary verification variables, distinct from the successor markers $q_m^\pm$ used in the strategic witnesses.
+\section{Global Witnesses and Their Correctness}
+Let $C$ and $\Phi$ be fixed, and let $\eta$ be a state formula. Define
+\begin{equation*}
+\boxed{\calG:=AG(\eta\leftrightarrow\can{C}{\Phi}).}
+\tag{G}
+\end{equation*}
+For each positive mode $m\in M_+$ choose a fresh $q_m^+$, and for each negative mode $m\in M_-$ choose a distinct fresh $q_m^-$. Define
+\begin{equation*}
+\boxed{\begin{aligned}
+\calE={}&AG\bigwedge_{m\in M_+}P_Cq_m^+
+\land AG\bigwedge_{m\in M_-}D_Cq_m^-\\
+&\land AG\bigl[(\eta\to A(\kappa^+\to\Phi))
+\land(\neg\eta\to A(\kappa^-\to\neg\Phi))\bigr].
+\end{aligned}}
+\tag{E}
+\end{equation*}
+All $q_m^+$ and $q_m^-$ are distinct and occur in neither $\eta$ nor the state-formula parameters of $\Phi$. The clauses $AGP_Cq_m^+$ ensure that $C$ can choose a marked successor at every state and for every positive mode. The clauses $AGD_Cq_m^-$ ensure that, for every coalition action, some response reaches a negatively marked successor. Finally, the two path clauses say that paths following the respective markers satisfy $\Phi$ or $\neg\Phi$. When $\Phi$ contains nested strategic formulas, its witness enters the one-step language only after those formulas have been replaced by fresh names in Section~8.
+\begin{proposition}[Witness correctness]\label{prop:gw}
+With correct finite temporal certificates, $\models\calE\to\calG$.
+\end{proposition}
+\begin{proof}
+Let $M,w\models\calE$ and let $u$ be reachable from $w$. Suppose $u\models\eta$. Start $\mathcal A_+$ at its initial mode at $u$. After any state history $h$ from $u$, compute its mode $m(h)$. The clause $P_Cq_{m(h)}^+$ provides an action for $C$ whose every successor satisfies $q_{m(h)}^+$. Choosing such an action at each history defines a perfect-recall strategy. Every resulting path satisfies $\kappa^+$ from $u$, so $A(\kappa^+\to\Phi)$ gives $\Phi$ on every outcome. Therefore $u\models\can{C}{\Phi}$.
+
+Now suppose $u\models\neg\eta$, and fix any strategy $\sigma_C$ of the coalition. Start $\mathcal A_-$ at $u$. At each history $h$, $\sigma_C$ fixes an action $c_C$. Since $D_Cq_{m(h)}^-$ means $\forall c_C\,\exists d_{\bar C}$ with a $q_{m(h)}^-$-successor, the other agents can respond to $c_C$ with such a successor. Repeating this choice gives an outcome path of $\sigma_C$ satisfying $\kappa^-$. The path clause $A(\kappa^-\to\neg\Phi)$ yields $\neg\Phi$ on that outcome. Hence no $C$-strategy enforces $\Phi$ at $u$. The two cases prove $\eta\leftrightarrow\can{C}{\Phi}$ at every reachable state, which is $\calG$.
+\end{proof}
+This principle becomes the axiom schema
+\begin{equation*}
+\boxed{\calE\to\calG.}
+\tag{GW}
+\end{equation*}
+GW follows from the quantifier meanings of $P_C$ and $D_C$ and the certified correspondence between marker sequences and temporal objectives. The game-theoretic result needed for GE enters in the converse direction: starting from $\calG$, we must assign marker truth values in an expanded CGS so that $\calE$ holds.
+\section{Reactive Rabin Games and Conservative Edge Expansion}
+Fix either $\mathcal A_+$ or $\mathcal A_-$. Its reactive game has positions $(v,m)$, where $v$ is a CGS state and $m$ an automaton mode. At $(v,m)$, coalition $C$ chooses $c\in\operatorname{Act}_C(v)$; the other player then chooses $z\in O(v,c)$. The new position is $(z,\tau(m,b(z)))$. Thus the two moves implement the quantifier orders in \eqref{eq:step-quantifiers}.
+
+The reactive game is used to select successors; the original semantics remains that of a simultaneous-action CGS with state-history strategies. A coalition strategy in the reactive game can be implemented from observed state histories because the coalition's earlier choices are determined recursively by that strategy. For the negative game, the responding player observes the current coalition move, as permitted by the $\forall c_C\,\exists d_{\bar C}$ quantifier order. The resulting successor selections are defined on all relevant histories, with arbitrary legal values elsewhere.
+
+For $\mathcal A_+$, coalition $C$ wins by producing a run accepted as $\Phi$. For $\mathcal A_-$, the responding player wins by producing a run accepted as $\neg\Phi$.
+
+We use a Rabin-game determinacy theorem supplying one positional winning strategy on the entire winning region of the player with the Rabin objective. Since the original CGS may be infinite, the theorem must apply to the resulting arena, not only to finite graphs \cite{Zielonka1998}. Let $s^+(v,m)$ denote the coalition action chosen on the positive winning region, and let $f^-(v,m,c)\in O(v,c)$ denote the successor chosen by the negative responding player after coalition action $c$. Choose arbitrary legal values at positions outside those regions. These choices give two successor sets:
+
+Define successor sets
+\begin{equation}
+S^+(v,m)=O(v,s^+(v,m)),\qquad
+S^-(v,m)=\{f^-(v,m,c):c\in\operatorname{Act}_C(v)\}.
+\label{eq:succsets}
+\end{equation}
+The coalition can ensure $S^+(v,m)$ by playing $s^+(v,m)$. For every coalition action $c$, the state $f^-(v,m,c)$ belongs to $S^-(v,m)$, so $D_CS^-(v,m)$ holds in the corresponding set-based one-step interpretation. The definitions extend to positions outside the winning regions, although their acceptance guarantees apply only when the starting position is winning.
+
+Suppose a path starts at a positive winning position and every successor belongs to the corresponding $S^+(v,m)$. It then follows the single positional strategy $s^+$, so its run is Rabin-accepted. Similarly, each step of a path following $S^-(v,m)$ can be attributed to some coalition move $c$ and the fixed response $f^-(v,m,c)$. The resulting reactive play is won by the responding player and satisfies $\neg\Phi$. Using one strategy on the whole winning region ensures that these conclusions also apply when a path passes through several winning positions.
+\subsection{Incoming-Edge Copies}
+The truth of $q_m^\pm$ must record the transition by which a state was entered. For example, a successor $z$ may belong to $S^+(u,m)$ but not to $S^+(v,m)$; a single value $q_m^+(z)$ cannot represent both choices. We therefore replace each original state with copies that remember its incoming edge:
+\begin{equation}
+W^e=\{(*,v):v\in W\}\cup\{(u,v):uRv\},
+\label{eq:edge-states}
+\end{equation}
+with projection $\pi(*,v)=\pi(u,v)=v$. At each copy use the action sets of the projected state and put
+\begin{equation}
+\delta^e((u,v),\mathbf a)=(v,\delta_v(\mathbf a)),
+\label{eq:edge-delta}
+\end{equation}
+with the identical convention for root copies $(*,v)$. Old atoms are evaluated at the projected state.
+
+Fix a copy $x$ above $v_0$. Every original history $v_0\cdots v_n$ has exactly one history in the expanded model beginning at $x$ and projecting to it, namely
+\[
+x,(v_0,v_1),\ldots,(v_{n-1},v_n).
+\]
+The expanded next state is determined by the current projected state and its successor. Projection therefore gives inverse correspondences between state histories, coalition strategies, and outcome paths beginning at matching states. Structural induction on state and path formulas, with a fresh strategy quantifier at each nested strategic modality, establishes
+\begin{equation}
+\boxed{M^e,x\models\psi
+\quad\Longleftrightarrow\quad M,\pi(x)\models\psi}
+\label{eq:projection-truth}
+\end{equation}
+for every old-language \ATL\ formula $\psi$.
+\begin{remark}[A necessary hypothesis in abstract projection lemmas]
+Transition commutation takes the form
+$\pi(\delta^e(x,\mathbf a))=\delta(\pi(x),\mathbf a)$
+This identity does not itself ensure unique lifting of histories: two different successors in an expanded model may project to the same state. The edge-copy model \eqref{eq:edge-states}--\eqref{eq:edge-delta} has unique lifting by definition, which is why \eqref{eq:projection-truth} applies. An abstract version of the lemma would need unique successor lifting as a separate hypothesis.
+\end{remark}
+Interpret fresh markers at incoming-edge copies by
+\begin{equation}
+q_m^+(v,z)\iff z\in S^+(v,m),\qquad
+q_m^-(v,z)\iff z\in S^-(v,m).
+\label{eq:markers}
+\end{equation}
+Markers on root copies may be assigned arbitrarily, because $\kappa^\pm$ checks successor markers only after the initial position. An edge copy $(v,z)$ records whether $z$ belongs to the selected set for predecessor $v$; copies $(u,z)$ and $(v,z)$ may therefore carry different marker values. We fix $S^+$ and $S^-$ on the original CGS before introducing edge copies, so all copies use the same selected strategy at their projected configurations.
+
+At an expanded state over $v$, the action $s^+(v,m)$ makes $P_Cq_m^+$ true, and the responses $f^-(v,m,c)$ make $D_Cq_m^-$ true. If $\eta$ holds at the projected state, then the initial positive configuration is winning. Every path satisfying $\kappa^+$ follows the corresponding $S^+$ sets and hence satisfies $\Phi$. If $\neg\eta$ holds, the same reasoning with $\mathcal A_-$ and $S^-$ yields $\neg\Phi$ for every path satisfying $\kappa^-$. Each evaluation of a strategic formula initializes its own automaton; the marker valuations are fixed globally.
+
+Under the stated Rabin-game strategy hypothesis, the edge-copy model satisfies the conservative expansion property
+\begin{equation*}
+\boxed{M,w\models\calG\ \Longrightarrow\\
+M^e,(*,w)\models\calE,}
+\tag{Ext}
+\end{equation*}
+Equation~\eqref{eq:projection-truth} preserves the truth of every formula without the fresh markers. Moreover, finite CGSs have finite edge-copy expansions.
+
+By Lemma~\ref{lem:ge}, this expansion validates GE: whenever $\calE\to\chi$ is valid and $\chi$ omits the witness atoms, $\calG\to\chi$ is valid. GE is a rule about validity, not the formula $(\calE\to\chi)\to(\calG\to\chi)$ in a model with an arbitrary marker valuation. Its formal instances therefore require the stated fresh-atom conditions.
+
+\section{Finite Flattening and the Weak-Completeness Argument}\label{sec:flatten}
+Let $H_R$ consist of $H_{\mathrm{next}}$, the certified GW axioms, and GE. Its state-formula substitution rule permits renaming auxiliary atoms before substitution, so that the freshness conditions of every GW/GE instance remain satisfied.
+
+Given an $H_R$-consistent state formula $\varphi$, enumerate its non-base strategic subformulas $\theta_1,\ldots,\theta_r$ from inner to outer, and choose fresh naming atoms $a_1,\ldots,a_r$. Let $\varphi^\flat$ be the formula obtained by naming the selected strategic occurrences; let $\Phi_i^\flat$ similarly name the proper strategic subformulas inside $\theta_i=\can{C_i}{\Phi_i}$. Put
+\begin{equation}
+\calG_i=AG(a_i\leftrightarrow\can{C_i}{\Phi_i^\flat}),\qquad
+\Gamma_0=\varphi^\flat\land\bigwedge_i\calG_i.
+\label{eq:flatten-names}
+\end{equation}
+The formula $\Gamma_0$ is consistent. Otherwise a derivation of its negation could be transformed by simultaneously substituting the original strategic state formulas for $a_1,\ldots,a_r$, renaming any auxiliary witness atoms as needed. The main conjunct becomes $\varphi$, while each global definition becomes $AG(\theta_i\leftrightarrow\theta_i)$ after restoring inner names. The transformed derivation would contradict consistency of $\varphi$. This step uses substitution of state formulas, not substitution of arbitrary path formulas.
+
+Choose a certified witness $\calE_i$ for each $\calG_i$, with pairwise disjoint marker sets disjoint also from $\varphi$. Apply Lemma~\ref{lem:consistency} successively: at step $i$, keep all other global definitions and all previously introduced witnesses in the context $\Lambda$. None contains the current marker atoms. After the last step the consistent formula is
+\begin{equation}
+\Psi=\varphi^\flat\land\bigwedge_i\calE_i
+\label{eq:flatten-witnesses}
+\end{equation}
+It belongs to $L_{\mathrm{next}}$. Every proper strategic state subformula used as a temporal input has already been replaced by a naming atom; hence each $\calE_i$ uses only \CTL\ path operators and the one-step modalities $P_C,D_C$.
+
+Apply the finite-model theorem for $H_{\mathrm{next}}$ to obtain a finite CGS satisfying $\Psi$. Each instance of GW then gives $\calG_i$. Induction on the nesting order shows that $a_i$ agrees at all reachable states with the original formula $\theta_i$: equivalence of the inner state tests is preserved by the path operators, and the strategic operator quantifies over the same strategies and outcome paths. Therefore the CGS satisfies $\varphi$.
+
+With the base finite-model theorem, the certified temporal equivalences, the GE expansion lemma, and the substitution lemmas established as stated, this argument proves
+\begin{equation}
+\boxed{H_R\nvdash\neg\varphi
+\ \Longrightarrow\ \exists M_{\mathrm{fin}},w:\ M_{\mathrm{fin}},w\models\varphi,}
+\label{eq:main-fmp}
+\end{equation}
+and therefore, by soundness,
+\begin{equation}
+\boxed{\models\varphi\ \Longrightarrow\ H_R\vdash\varphi.}
+\label{eq:weakcompleteness}
+\end{equation}
+\begin{comment}
+\section{Temporal Phases and the Limits of One Marker}
+The mode-indexed witness construction uses one marker for each relevant automaton mode, rather than a single marker for every temporal phase. The following counterexample shows why one particular naive \emph{one-marker global-witness schema} cannot handle all future objectives. It is not a general impossibility theorem for every conceivable one-marker calculus. Consider
+\begin{equation}
+\Phi=Xp\land XX\neg p.
+\label{eq:phase-objective}
+\end{equation}
+Take a two-state CGS with states $u,v$, where $p$ holds at $u$ and fails at $v$. A single agent controls the successor at every state and may choose either state at each move. From either starting state, the agent can enforce $\Phi$ by choosing $u$ on the first move and $v$ on the second. Consequently $AG\can{C}{\Phi}$ holds at both states. The winning choice is defined relative to the starting position of the current strategic formula.
+
+Now suppose a single fresh marker $q$ were subject to
+\begin{equation}
+AGP_Cq\ \land\ AGA(XGq\to\Phi).
+\label{eq:bad-single}
+\end{equation}
+The first conjunct permits an infinite path on which $q$ holds at every position after the root: at each stage choose a coalition move ensuring a $q$-successor. At the root this path satisfies $XGq$, so the second conjunct requires $p$ at position $1$ and $\neg p$ at position $2$. The suffix beginning at position $1$ also satisfies $XGq$. Applying the globally imposed clause at that new evaluation origin therefore requires $p$ at the original position $2$, contradicting $\neg p$ there. The failure results from resetting the objective's temporal origin while leaving the single global marker unchanged.
+
+Thus the strategic property is true everywhere, yet the displayed one-marker condition is unsatisfiable in this example. The same marker cannot encode the different temporal phases required by two evaluations of $Xp\land XX\neg p$ at successive starting states. Mode-indexed markers keep track of these phases within each witness path, while each nested strategic occurrence starts its automaton afresh.
+
+This counterexample rules out an \emph{unrestricted} version of the displayed single-marker scheme. It does not establish a general lower bound on every possible axiomatization.
+\section{One-Sided Witnesses and Shift-Invariant Temporal Objectives}
+The positive and negative obligations of the full witness may be isolated when only one strategic polarity is needed. These are one-sided implications, not substitutes for the two-sided global equivalence $\calG$. Define
+\begin{align}
+\calG_+(\eta,\Phi)&=AG(\eta\to\can{C}{\Phi}),\\
+\calG_-(\eta,\Phi)&=AG(\eta\to\neg\can{C}{\Phi}),
+\label{eq:oneside-global}
+\end{align}
+with witnesses
+\begin{align}
+\calE_+(\eta,\Phi)&=
+AG\bigwedge_mP_Cq_m^+\land AG(\eta\to A(\kappa^+\to\Phi)),\\
+\calE_-(\eta,\Phi)&=
+AG\bigwedge_mD_Cq_m^-\land AG(\eta\to A(\kappa^-\to\neg\Phi)).
+\label{eq:oneside-witness}
+\end{align}
+Each one-sided witness is intended to entail its corresponding one-sided global condition. A GE-style elimination rule follows if the matching one-sided conservative-expansion lemma is established with the same freshness restrictions. Such an elimination must not be inferred from witness correctness alone: the converse model-expansion argument remains necessary. These forms are useful when the proof only needs one polarity of strategic ability.
+\subsection{Recurrence and Persistence}
+For the recurrence and persistence objectives $\Phi=GF\rho$ and $\Phi=FG\rho$, where $\rho$ is a state formula (possibly itself containing nested strategic modalities), the one-sided conditions can use a single marker $q$ per polarity. Their intended correctness and elimination properties depend on the uniform-strategy argument described below; the mere appearance of $GF$ or $FG$ does not by itself discharge that argument. Consider
+\begin{align}
+\mathcal V_+(\eta,\Phi,q)&=
+AGP_Cq\land AG(\eta\to A(XGq\to\Phi)),\\
+\mathcal V_-(\eta,\Phi,q)&=
+AGD_Cq\land AG(\eta\to A(XGq\to\neg\Phi)).
+\label{eq:fairness-witnesses}
+\end{align}
+Recurrence and persistence are invariant under finite-prefix deletion, and both the objective and its complement admit simple deterministic acceptance descriptions. Subject to the applicable Rabin positional-determinacy theorem, a uniform selection of winning moves can be made in the relevant reactive arena. Incoming-edge marking can then encode these successor choices by a single fresh proposition. The associated path condition is $XGq$, so the marker is required only after the local starting state.
+
+For example, the LTL theorem $GFp\to GF(p\lor r)$ and the positive witness principles yield
+\begin{equation}
+\can{C}{GFp}\to\can{C}{GF(p\lor r)}.
+\label{eq:fair-mono}
+\end{equation}
+This must not be confused with the generally invalid inference from $\can{C}{GFp}\land\can{C}{GFr}$ to $\can{C}{(GFp\land GFr)}$: the separate conjuncts may require incompatible strategies.
+
+The same flattening proposal extends to nested fragments whose strategic objectives have the displayed $GF\rho$ or $FG\rho$ forms. Here a new instance is introduced at each strategic subformula and its $\rho$-parameter is first flattened to an admissible state test. The conclusion concerns the adequacy of a single marker \emph{for each one-sided witness instance}, not one shared marker for an entire formula containing several strategic subformulas.
+\subsection{Shift Invariance}
+The simplifying feature of recurrence and persistence is invariance under deletion of a finite prefix. For a future LTL template $\lambda$, require a finite LTL derivation of
+\begin{equation*}
+\boxed{\lambda\leftrightarrow X\lambda.}
+\tag{Shift}
+\end{equation*}
+The displayed equivalence is required to be derivable in the chosen \LTL\ proof system, not merely asserted on semantic grounds. Iterating it makes the objective insensitive to deleting any finite prefix of an infinite word. Negation and finite Boolean combinations preserve this property, and standard recurrence and persistence templates such as $GF\rho$ and $FG\rho$ satisfy it. Shift is a \emph{sufficient} condition for the following one-marker construction; the phase counterexample above does not establish that it is necessary for all possible one-marker rules.
+
+For $B=P_C$ let $\widehat B\Phi=\can{C}{\Phi}$; for $B=D_C$ let $\widehat B\Phi=\neg\can{C}{\neg\Phi}$. Define
+\begin{align}
+V_B(\eta,\Phi,q)&=AGBq\land AG(\eta\to A(XGq\to\Phi)),\\
+G_B(\eta,\Phi)&=AG(\eta\to\widehat B\Phi).
+\label{eq:shift-one-marker}
+\end{align}
+The intended witness-correctness and GE-style elimination pattern applies when $\Phi$ has a future-LTL template equipped with a finite proof of Shift, provided the required conservative product expansion and Rabin-game strategy lemma are available. The special case $B=D_C$ expresses the dual property $\neg\can{C}{\neg\Phi}$; it must not be silently identified with $\can{\Ag\setminus C}{\Phi}$, which has different action quantifiers in general.
+
+A general shift-invariant LTL objective need not admit a memoryless winning strategy on the original CGS. In particular, one must not infer positional winning strategies for the complement of a Rabin condition merely by viewing it as Streett. The route makes the finite automaton mode explicit as an additional state component, then uses the positional argument for the \emph{appropriate Rabin objective on that product}. This is a construction for the proof, not a change of the intended semantics of ATL* formulas.
+\subsection{A Finite Retained-Mode Product}
+Let $Q$ be the mode set of a deterministic automaton recognizing the template, with transition function $\tau$. For each input letter $b$, define
+\begin{equation}
+R_b=\{\operatorname{run}(u):
+u\text{ is a nonempty finite input word ending in }b\}.
+\label{eq:retained}
+\end{equation}
+The set $R_b$ is finite and nonempty and is stable under updates: if $m\in R_b$ and $b'$ is a subsequent input letter, then $\tau(m,b')\in R_{b'}$. Retaining all such modes, rather than just the initially selected run, makes the state space closed under future transitions from any permitted product state.
+
+Writing $b(v)$ for the current input valuation at $v$, form
+\begin{equation}
+W^r=\{(v,m):v\in W,\ m\in R_{b(v)}\}.
+\label{eq:product-states}
+\end{equation}
+Keep original actions, and put
+\begin{equation}
+\delta^r((v,m),\mathbf a)=
+\bigl(\delta_v(\mathbf a),\tau(m,b(\delta_v(\mathbf a)))\bigr).
+\label{eq:product-transition}
+\end{equation}
+Fixing the product starting state $(v,m)$ determines a unique mode update along every projected state history from $v$. Since the product keeps the old action choices and uses the old transition function on its first component, this gives the required one-to-one correspondence between histories, compatible strategies, and outcome paths. A simultaneous induction therefore preserves every old \ATL\ formula, including formulas with nested strategic modalities that are re-evaluated at the current product state.
+
+Each retained mode is reachable after some finite input prefix whose last letter agrees with the current state's input valuation. The Shift equivalence identifies the objective on such a prefixed word with the objective on the suffix starting at the current state, while Rabin acceptance is unaffected by modifying finitely many earlier run positions. The local acceptance lemma consequently holds for each retained mode, subject to the automaton's certified recognition theorem. Without Shift, different retained modes over the same projected state may prescribe incompatible temporal phases, as the preceding counterexample illustrates.
+
+On the retained-mode product, the relevant player may use the uniform positional strategy supplied by the applicable Rabin-game theorem. A further incoming-edge expansion records the chosen successor sets by a \emph{single} marker $q$. The original winning strategy may require finite memory, but this memory is represented explicitly by the product coordinate rather than hidden in the marker itself. The resulting one-marker GE is sound by conservative expansion once the strategy theorem, the local acceptance lemma, and old-language truth preservation have all been verified.
+
+Under these hypotheses, a nested fragment whose strategic objectives have certified shift-invariant templates admits the same finite-flattening reduction to the one-step base. This conclusion is conditional on the corresponding one-sided or two-sided elimination rules and their substitution conditions; the mere syntactic presence of a Shift certificate does not establish completeness by itself.
+\subsection{Disjoint-Coalition Superadditivity}
+For disjoint coalitions $C,D$, the following principle is valid under the ordinary ATL* strategy semantics even for general path objectives $\Phi,\Psi$: the strategies that separately enforce the two objectives can be combined because they prescribe actions for disjoint sets of agents. The present \emph{one-marker syntactic derivation}, however, is formulated for shift-invariant objectives with the required certified witnesses:
+\begin{equation}
+\can{C}{\Phi}\land\can{D}{\Psi}
+\to \can{C\cup D}{\Phi\land\Psi}.
+\label{eq:strategic-sup}
+\end{equation}
+To see the intended derivation, introduce distinct positive markers $q,r$. One-step superadditivity yields $P_Cq\land P_Dr\to P_{C\cup D}(q\land r)$, and the temporal implication $XG(q\land r)\to XGq\land XGr$ combines the corresponding path requirements. Under the certified one-marker witness conditions this gives a witness for the combined objective, after which successive applications of one-sided GE remove the fresh markers. The argument uses the \emph{same} composed coalition action along every relevant history; it does not combine two independently chosen outcome paths. The Shift hypothesis is needed here for the specified one-marker elimination method, not for the semantic validity of the superadditivity principle.
+
+The phase counterexample shows that the displayed single-marker witness schema fails for some non-shift-invariant objectives. It does \emph{not} prove that every possible one-marker calculus requires Shift. The unrestricted semantic superadditivity principle also remains valid; what is limited here is this particular proof architecture based on a single global successor marker.
+\end{comment}
+\section{Comparison with an Existing Lean 4 Axiomatization}
+A separate public project, \emph{ATL* and CTL* in Lean 4} by Mingzheng Lu, is available at
+\begin{center}
+\url{https://github.com/ming65313/ATLstar-Lean}.
+\end{center}
+\subsection{Shared Constructions}
+Both systems use one-step coalition effectivity and finite game forms to realize the required local abilities. Both also encode temporal objectives by finite automata. In the game forms, a coalition's proposal is accepted when every member endorses it. Our outcome function uses a sum of integer votes modulo the number of permitted successors; Lu's development uses an XOR-based selector.
+
+The two methods differ primarily in how the finite automaton information enters the proof rules, rather than in their underlying CGS semantics.
+\subsection{Distinct Rules and Acceptance Mechanisms}
+The central rule here is global witness elimination:
+\[
+\calE\to\calG,\qquad
+\frac{\calE\to\chi}{\calG\to\chi}.
+\]
+GE follows from a conservative expansion preserving the truth of old \ATL\ formulas. Lu's calculus instead has a memory rule and a witness-substitution rule parameterized by finite automaton tables. Its candidate atoms $p_i$, witness markers $e_i$, and transition function $\delta$ satisfy local conditions of the form
+\begin{equation}
+B_b\to\Bigl[
+(p_i\to P_C(e_i\land p_{\delta(i,b)}))
+\land
+(\neg p_i\to D_C(e_i\land\neg p_{\delta(i,b)}))
+\Bigr].
+\label{eq:other-witness}
+\end{equation}
+With an automaton certificate $\operatorname{Cert}$ and global witness formula $W$, the witness-substitution rule has the schematic form
+\begin{equation}
+\frac{\operatorname{Cert}\land(W\to\eta)}
+{\eta[p_i:=\can{C}{\Theta_i}]_{i\in Q}}.
+\label{eq:other-rule}
+\end{equation}
+%Freshness and formula-class restrictions are part of its precise rule definition.
+Lu uses parity acceptance and finite-memory certificates; GW/GE uses separate Rabin automata obtained from the initial-position normal form.
+
+Both completeness proofs are modular. Our proof first establishes finite-model completeness for \CTL\ with one-step coalition modalities and then removes general strategic definitions by GE. Lu first reduces formulas to Boolean, local one-step, and pure-LTL conditions, and proves finite realization using witness substitution and its automaton certificates.
+
+Lu's repository also formalizes non-finite-axiomatizability results for \CTL\ and \ATL. For the original languages, no sound and weakly complete calculus can be based solely on finitely many fixed typed rule templates and theorem-level uniform substitution, in the precisely defined template formalism of that project. This is compatible with both finite parameterized-rule calculi. The repository additionally gives a finite fixed-template system when past operators may occur in intermediate ATL* proofs.
+
+A further proof-theoretic question is whether the concrete witness-substitution and GW/GE rules admit effective, structure-preserving translations over a common base. Mutual admissibility follows from soundness and weak completeness of the two full calculi, but this does not provide an explicit translation of their finite witness certificates or any bound on proof size.
+\section{Verification Status, Release Chronology, and Outlook}
+The written candidate proof underlying this exposition was first obtained on \textbf{17 November 2026}. A shortened and reorganized manuscript followed on 21 November 2026.
+\textbf{As of the date of this version (14 December 2026), a Lean 4 formalization \emph{and verification} of the GW/GE route is completed on 9 December 2026: \url{https://github.com/EgoFakeFantasy/ATLstar_Axiomatization_RabinAutomata}.}
+A precise comparison can address the semantic clauses formalized by each project, the translations between Rabin and parity certificates, and the complexity of converting one style of witness elimination into the other. In particular, it would be useful to obtain an explicit simulation independent of the full completeness theorems.
+\section*{Acknowledgment and Disclosure}
+This article develops and explains a candidate argument first obtained with AI assistance and subsequently examined through mathematical revision and formalization. The dates above identify the respective written and Lean developments; no priority claim is made.
+\begin{thebibliography}{99}
+\bibitem{AlurHenzingerKupferman2002}
+R.~Alur, T.~A. Henzinger, and O.~Kupferman,
+``Alternating-time temporal logic,''
+\emph{Journal of the ACM}, vol.~49, no.~5, pp.~672--713, 2002.
+\bibitem{GorankoVanDrimmelen2006}
+V.~Goranko and G.~van Drimmelen,
+``Complete axiomatization and decidability of alternating-time temporal logic,''
+\emph{Theoretical Computer Science}, vol.~353, pp.~93--117, 2006.
+\bibitem{Reynolds2001}
+M.~Reynolds,
+``An axiomatization of full computation tree logic,''
+\emph{Journal of Symbolic Logic}, vol.~66, no.~3, pp.~1011--1057, 2001.
+\url{https://doi.org/10.2307/2695091}.
+\bibitem{HodkinsonReynolds}
+I.~Hodkinson and M.~Reynolds,
+``Separation---past, present, and future.''
+\url{https://www.doc.ic.ac.uk/~imh/papers/sep.pdf}.
+\bibitem{GuelevPast}
+D.~P. Guelev,
+``A syntactical proof of the canonical reactivity form for past linear temporal logic.''
+\url{https://www.math.bas.bg/~gelevdp/pdf/jlc2008.pdf}.
+\bibitem{FriedmannLatteLange2013}
+O.~Friedmann, M.~Latte, and M.~Lange,
+``Satisfiability games for branching-time logics,''
+\emph{Logical Methods in Computer Science}, vol.~9, no.~4:5, 2013.
+\url{https://lmcs.episciences.org/761}.
+\bibitem{Zielonka1998}
+W.~Zielonka,
+``Infinite games on finitely coloured graphs with applications to automata on infinite trees,''
+\emph{Theoretical Computer Science}, vol.~200, pp.~135--183, 1998.
+\url{https://doi.org/10.1016/S0304-3975(98)00009-7}.
+\bibitem{ATLstarLeanRepo}
+\emph{ATL* and CTL* in Lean 4}, public repository, 2026.
+\url{https://github.com/ming65313/ATLstar-Lean}.
+\end{thebibliography}
+\end{document}
